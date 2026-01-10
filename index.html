@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>画像リサイザー</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        .upload-area {
+            border: 3px dashed #ccc;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            background: #fff;
+            cursor: pointer;
+            transition: border-color 0.3s, background 0.3s;
+        }
+        .upload-area:hover, .upload-area.dragover {
+            border-color: #007bff;
+            background: #f0f7ff;
+        }
+        .upload-area input {
+            display: none;
+        }
+        .controls {
+            background: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            display: none;
+        }
+        .controls.active {
+            display: block;
+        }
+        .control-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        input[type="number"], select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        select {
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23666' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 15px center;
+            padding-right: 40px;
+        }
+        .size-inputs {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .size-inputs input {
+            flex: 1;
+        }
+        .size-inputs span {
+            color: #999;
+        }
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .checkbox-group input {
+            width: 18px;
+            height: 18px;
+        }
+        button {
+            width: 100%;
+            padding: 15px;
+            background: #007bff;
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            font-size: 18px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .preview-container {
+            display: none;
+            margin-top: 20px;
+            background: #fff;
+            padding: 20px;
+            border-radius: 10px;
+        }
+        .preview-container.active {
+            display: block;
+        }
+        .preview-wrapper {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .preview-box {
+            flex: 1;
+            min-width: 300px;
+        }
+        .preview-box h3 {
+            margin-top: 0;
+            color: #555;
+        }
+        .preview-box img {
+            max-width: 100%;
+            height: auto;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .info {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #666;
+        }
+        .download-btn {
+            margin-top: 15px;
+            background: #28a745;
+        }
+        .download-btn:hover {
+            background: #1e7e34;
+        }
+    </style>
+</head>
+<body>
+    <h1>画像リサイザー</h1>
+
+    <div class="upload-area" id="uploadArea">
+        <p>クリックまたはドラッグ&ドロップで画像をアップロード</p>
+        <p style="color: #999; font-size: 14px;">対応形式: JPG, PNG, GIF, WebP</p>
+        <input type="file" id="fileInput" accept="image/*">
+    </div>
+
+    <div class="controls" id="controls">
+        <div class="control-group">
+            <label>リサイズサイズ</label>
+            <div class="size-inputs">
+                <input type="number" id="width" placeholder="幅" min="1">
+                <span>×</span>
+                <input type="number" id="height" placeholder="高さ" min="1">
+                <span>px</span>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="checkbox-group">
+                <input type="checkbox" id="keepRatio" checked>
+                <label for="keepRatio" style="margin: 0; font-weight: normal;">アスペクト比を維持</label>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>出力形式</label>
+            <select id="format">
+                <option value="image/jpeg">JPEG</option>
+                <option value="image/png">PNG</option>
+                <option value="image/webp">WebP</option>
+            </select>
+        </div>
+
+        <div class="control-group" id="qualityGroup">
+            <label>品質 (JPEG/WebP): <span id="qualityValue">80</span>%</label>
+            <input type="range" id="quality" min="1" max="100" value="80">
+        </div>
+
+        <button id="resizeBtn">リサイズ実行</button>
+    </div>
+
+    <div class="preview-container" id="previewContainer">
+        <div class="preview-wrapper">
+            <div class="preview-box">
+                <h3>元の画像</h3>
+                <img id="originalPreview" src="" alt="元の画像">
+                <div class="info" id="originalInfo"></div>
+            </div>
+            <div class="preview-box">
+                <h3>リサイズ後</h3>
+                <img id="resizedPreview" src="" alt="リサイズ後">
+                <div class="info" id="resizedInfo"></div>
+                <button class="download-btn" id="downloadBtn">ダウンロード</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const controls = document.getElementById('controls');
+        const widthInput = document.getElementById('width');
+        const heightInput = document.getElementById('height');
+        const keepRatio = document.getElementById('keepRatio');
+        const formatSelect = document.getElementById('format');
+        const qualitySlider = document.getElementById('quality');
+        const qualityValue = document.getElementById('qualityValue');
+        const resizeBtn = document.getElementById('resizeBtn');
+        const previewContainer = document.getElementById('previewContainer');
+        const originalPreview = document.getElementById('originalPreview');
+        const resizedPreview = document.getElementById('resizedPreview');
+        const originalInfo = document.getElementById('originalInfo');
+        const resizedInfo = document.getElementById('resizedInfo');
+        const downloadBtn = document.getElementById('downloadBtn');
+
+        let originalImage = null;
+        let originalWidth = 0;
+        let originalHeight = 0;
+        let aspectRatio = 1;
+        let resizedDataUrl = null;
+        let originalFileName = '';
+
+        // Upload area events
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) {
+                handleFile(file);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files[0]) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            originalFileName = file.name.replace(/\.[^/.]+$/, '');
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                originalImage = new Image();
+                originalImage.onload = () => {
+                    originalWidth = originalImage.width;
+                    originalHeight = originalImage.height;
+                    aspectRatio = originalWidth / originalHeight;
+
+                    widthInput.value = originalWidth;
+                    heightInput.value = originalHeight;
+
+                    originalPreview.src = e.target.result;
+                    originalInfo.textContent = `${originalWidth} × ${originalHeight} px | ${formatFileSize(file.size)}`;
+
+                    // 初期状態でリサイズ後にも元画像を表示
+                    resizedPreview.src = e.target.result;
+                    resizedDataUrl = e.target.result;
+                    resizedInfo.textContent = `${originalWidth} × ${originalHeight} px | ${formatFileSize(file.size)}`;
+
+                    controls.classList.add('active');
+                    previewContainer.classList.add('active');
+                };
+                originalImage.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Keep aspect ratio
+        widthInput.addEventListener('input', () => {
+            if (keepRatio.checked && widthInput.value) {
+                heightInput.value = Math.round(widthInput.value / aspectRatio);
+            }
+        });
+
+        heightInput.addEventListener('input', () => {
+            if (keepRatio.checked && heightInput.value) {
+                widthInput.value = Math.round(heightInput.value * aspectRatio);
+            }
+        });
+
+        // Quality slider
+        qualitySlider.addEventListener('input', () => {
+            qualityValue.textContent = qualitySlider.value;
+        });
+
+        // 形式に応じて品質スライダーの表示/非表示
+        const qualityGroup = document.getElementById('qualityGroup');
+        formatSelect.addEventListener('change', () => {
+            qualityGroup.style.display = formatSelect.value === 'image/png' ? 'none' : 'block';
+        });
+
+        // Resize
+        resizeBtn.addEventListener('click', () => {
+            if (!originalImage) return;
+
+            const newWidth = parseInt(widthInput.value) || originalWidth;
+            const newHeight = parseInt(heightInput.value) || originalHeight;
+            const format = formatSelect.value;
+            const quality = qualitySlider.value / 100;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = newWidth;
+            canvas.height = newHeight;
+
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(originalImage, 0, 0, newWidth, newHeight);
+
+            resizedDataUrl = canvas.toDataURL(format, quality);
+            resizedPreview.src = resizedDataUrl;
+
+            // Calculate approximate file size
+            const base64Length = resizedDataUrl.length - resizedDataUrl.indexOf(',') - 1;
+            const fileSize = Math.round(base64Length * 0.75);
+
+            resizedInfo.textContent = `${newWidth} × ${newHeight} px | 約 ${formatFileSize(fileSize)}`;
+        });
+
+        // Download
+        downloadBtn.addEventListener('click', () => {
+            if (!resizedDataUrl) return;
+
+            const format = formatSelect.value;
+            const ext = format.split('/')[1];
+
+            const link = document.createElement('a');
+            link.download = `${originalFileName}_resized.${ext}`;
+            link.href = resizedDataUrl;
+            link.click();
+        });
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+    </script>
+</body>
+</html>
